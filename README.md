@@ -1,36 +1,228 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Ghalia - Handmade Accessories E-Commerce
+
+A beautiful, full-featured e-commerce platform for handmade accessories built with Next.js, Tailwind CSS, PostgreSQL, and Stripe.
+
+## Features
+
+### 🛍️ Product Showcase
+- Beautiful product gallery with image browsing
+- Category-based browsing (Jewelry, Bags, Scarves, Leather Goods)
+- Product detail pages with full descriptions, materials, and dimensions
+- Related products recommendations
+- SEO-optimized metadata
+
+### 👩‍🎨 Artisan Profiles
+- Dedicated artisan pages with personal stories
+- Craft process timeline ("How It's Made")
+- Product collections by artisan
+- Social media links
+
+### 🛒 Shopping Experience
+- Client-side shopping cart with localStorage persistence
+- Stripe Checkout integration for secure payments
+- Multiple shipping options
+- Order confirmation page
+- Coupon/discount code support
+
+### ✨ Custom Orders
+- Custom order request form with design details
+- Budget range specification
+- Deadline tracking
+- Admin review workflow
+- 4-step process guide
+
+### ⭐ Customer Reviews
+- Star rating system (1-5)
+- Review submission form
+- Photo upload support (via Cloudinary)
+- Verified purchase badges
+- Admin moderation queue
+
+### 📸 Instagram Integration
+- Instagram feed display on homepage
+- API endpoint for syncing posts
+- Admin-managed content
+
+### 📧 Newsletter
+- Email subscription with re-activation support
+- Admin subscriber management
+
+### 🔐 Admin Dashboard
+- Secure admin authentication (NextAuth.js)
+- Dashboard with analytics overview
+- Product inventory management
+- Order management with status tracking
+- Review moderation system
+- Custom order request management
+- Newsletter subscriber list
+- Low stock alerts
+
+## Tech Stack
+
+| Technology | Purpose |
+|------------|---------|
+| **Next.js 15** | React framework with App Router |
+| **TypeScript** | Type-safe development |
+| **Tailwind CSS** | Utility-first styling |
+| **PostgreSQL** | Primary database |
+| **Prisma ORM** | Database access and migrations |
+| **NextAuth.js** | Admin authentication |
+| **Stripe** | Payment processing |
+| **Cloudinary** | Image management and CDN |
+| **Lucide React** | Icon library |
+| **Framer Motion** | Animations |
+| **React Hot Toast** | Toast notifications |
 
 ## Getting Started
 
-First, run the development server:
+### Prerequisites
+- Node.js 18+
+- PostgreSQL database
+- Stripe account
+- Cloudinary account (optional, for images)
+
+### Environment Variables
+
+Copy `.env.local` and fill in your values:
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+# Database
+DATABASE_URL="postgresql://user:password@localhost:5432/ghalia"
+
+# NextAuth
+AUTH_SECRET="generate-with-openssl-rand-base64-32"
+AUTH_URL="http://localhost:3000"
+
+# Stripe
+STRIPE_SECRET_KEY="sk_test_..."
+STRIPE_PUBLISHABLE_KEY="pk_test_..."
+STRIPE_WEBHOOK_SECRET="whsec_..."
+
+# Cloudinary
+NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME="your-cloud"
+CLOUDINARY_API_KEY="..."
+CLOUDINARY_API_SECRET="..."
+
+# Instagram
+INSTAGRAM_ACCESS_TOKEN="..."
+INSTAGRAM_USER_ID="..."
+
+# App
+NEXT_PUBLIC_APP_URL="http://localhost:3000"
+NEXT_PUBLIC_APP_NAME="Ghalia"
+
+# Cron (optional, for Instagram sync)
+CRON_SECRET="your-cron-secret"
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+### Installation
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```bash
+# Install dependencies
+npm install
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+# Setup database
+npx prisma migrate dev --name init
 
-## Learn More
+# Seed the database
+npm run prisma:seed
 
-To learn more about Next.js, take a look at the following resources:
+# Start development server
+npm run dev
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+### Seed Data
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+The seed script creates:
+- **Admin user**: admin@ghalia.com / admin123
+- **3 Artisans**: Yasmin (jewelry), Karim (leather), Layla (textiles)
+- **10 Products**: Across all categories
+- **10 Categories**: With subcategories
+- **5 Reviews**: Sample customer reviews
+- **2 Coupons**: WELCOME10, FREESHIP
+- **3 Newsletter subscribers**: Demo subscribers
 
-## Deploy on Vercel
+## Project Structure
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+```
+src/
+├── app/
+│   ├── (shop)/          # Customer-facing pages
+│   │   ├── products/    # Product listing
+│   │   ├── product/     # Product detail
+│   │   ├── category/    # Category pages
+│   │   ├── cart/        # Shopping cart
+│   │   ├── artisans/    # Artisan listing
+│   │   ├── artisan/     # Artisan detail
+│   │   ├── custom-order/# Custom order form
+│   │   └── layout.tsx   # Shop layout (Header + Footer)
+│   ├── (auth)/          # Auth pages
+│   │   └── login/       # Admin login
+│   ├── admin/           # Admin dashboard
+│   │   ├── products/    # Product management
+│   │   ├── orders/      # Order management
+│   │   ├── reviews/     # Review moderation
+│   │   ├── custom-orders/ # Custom order management
+│   │   └── newsletter/  # Subscriber management
+│   └── api/             # API routes
+│       ├── auth/        # NextAuth
+│       ├── checkout/    # Stripe checkout
+│       ├── webhooks/    # Stripe webhooks
+│       ├── reviews/     # Review submission
+│       ├── newsletter/  # Newsletter subscription
+│       ├── custom-orders/ # Custom order submission
+│       └── instagram/   # Instagram sync
+├── components/
+│   ├── ui/              # Reusable UI components
+│   ├── layout/          # Layout components
+│   ├── product/         # Product components
+│   ├── review/          # Review components
+│   └── admin/           # Admin components
+├── lib/
+│   ├── prisma.ts        # Prisma client
+│   ├── auth.ts          # NextAuth config
+│   └── utils.ts         # Utility functions
+└── types/               # TypeScript types
+```
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## API Routes
+
+| Route | Method | Purpose |
+|-------|--------|---------|
+| `/api/auth/[...nextauth]` | GET/POST | Authentication |
+| `/api/checkout` | POST | Create Stripe checkout session |
+| `/api/webhooks/stripe` | POST | Handle Stripe webhook events |
+| `/api/reviews` | POST | Submit customer review |
+| `/api/newsletter` | POST | Subscribe to newsletter |
+| `/api/custom-orders` | POST | Submit custom order request |
+| `/api/instagram` | GET | Sync Instagram posts (cron) |
+
+## Admin Panel
+
+Access the admin panel at `/admin` with:
+- **Email**: admin@ghalia.com
+- **Password**: admin123
+
+### Admin Features
+- **Dashboard**: Store overview with stats and alerts
+- **Products**: View, add, edit, and manage inventory
+- **Orders**: Track order status and customer details
+- **Reviews**: Moderate customer reviews (approve/reject)
+- **Custom Orders**: Review and respond to custom requests
+- **Newsletter**: View subscriber list
+
+## Deployment
+
+### Build
+```bash
+npm run build
+```
+
+### Production
+```bash
+npm start
+```
+
+## License
+
+Private - All rights reserved.

@@ -1,0 +1,374 @@
+// prisma/schema.prisma
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// --- NextAuth Models ---
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@map("accounts")
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("sessions")
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+  @@map("verification_tokens")
+}
+
+// --- User Model ---
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String?   @unique
+  emailVerified DateTime?
+  image         String?
+  passwordHash  String?   // For credentials provider
+  role          UserRole  @default(CUSTOMER)
+  phone         String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  accounts  Account[]
+  sessions  Session[]
+  orders    Order[]
+  reviews   Review[]
+  customOrders CustomOrder[]
+
+  @@map("users")
+}
+
+enum UserRole {
+  ADMIN
+  CUSTOMER
+}
+
+// --- Artisan Profile ---
+model Artisan {
+  id          String   @id @default(cuid())
+  name        String
+  slug        String   @unique
+  title       String   // e.g., "Master Leather Crafter"
+  bio         String   @db.Text
+  story       String   @db.Text  // Full brand story
+  quote       String?  // Inspirational quote
+  avatarImage String?  // Cloudinary public ID
+  heroImage   String?  // Cloudinary public ID for banner
+  location    String?
+  yearsExp    Int?
+  craftTags   String[] // e.g., ["leather", "embroidery", "beading"]
+  featured    Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  products      Product[]
+  processSteps  ProcessStep[]
+  socialLinks   SocialLink[]
+
+  @@map("artisans")
+}
+
+// Artisan process steps (the "how it's made" timeline)
+model ProcessStep {
+  id          String @id @default(cuid())
+  artisanId   String
+  stepOrder   Int
+  title       String
+  description String @db.Text
+  imageUrl    String? // Cloudinary public ID
+  artisan     Artisan @relation(fields: [artisanId], references: [id], onDelete: Cascade)
+
+  @@map("process_steps")
+}
+
+// Artisan social links
+model SocialLink {
+  id        String @id @default(cuid())
+  artisanId String
+  platform  String // instagram, facebook, pinterest, etsy
+  url       String
+  artisan   Artisan @relation(fields: [artisanId], references: [id], onDelete: Cascade)
+
+  @@map("social_links")
+}
+
+// --- Product Category ---
+model Category {
+  id          String    @id @default(cuid())
+  name        String    @unique
+  slug        String    @unique
+  description String?   @db.Text
+  imageUrl    String?   // Cloudinary public ID
+  parentId    String?
+  sortOrder   Int       @default(0)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  parent   Category?  @relation("CategoryTree", fields: [parentId], references: [id])
+  children Category[] @relation("CategoryTree")
+  products Product[]
+
+  @@map("categories")
+}
+
+// --- Product Model ---
+model Product {
+  id              String   @id @default(cuid())
+  name            String
+  slug            String   @unique
+  description     String   @db.Text
+  shortDescription String?
+  price           Decimal  @db.Decimal(10, 2)
+  comparePrice    Decimal? @db.Decimal(10, 2) // Original price for sale display
+  costPrice       Decimal? @db.Decimal(10, 2) // For admin analytics
+  sku             String?  @unique
+  stock           Int      @default(0)
+  isInStock       Boolean  @default(true)
+  isFeatured      Boolean  @default(false)
+  isActive        Boolean  @default(true)
+  categoryId      String
+  artisanId       String?
+  material        String?  // e.g., "Genuine Leather", "Egyptian Cotton"
+  dimensions      String?  // e.g., "30cm x 20cm"
+  weight          Decimal? @db.Decimal(8, 2)
+  colorOptions    String[] // Available colors
+  tags            String[]
+  seoTitle        String?
+  seoDescription  String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  category    Category      @relation(fields: [categoryId], references: [id])
+  artisan     Artisan?      @relation(fields: [artisanId], references: [id])
+  images      ProductImage[]
+  orderItems  OrderItem[]
+  reviews     Review[]
+
+  @@index([slug])
+  @@index([categoryId])
+  @@index([artisanId])
+  @@index([isActive, isFeatured])
+  @@map("products")
+}
+
+// Product Images Gallery
+model ProductImage {
+  id                  String  @id @default(cuid())
+  productId           String
+  cloudinaryPublicId  String
+  alt                 String?
+  width               Int?
+  height              Int?
+  isPrimary           Boolean @default(false)
+  sortOrder           Int     @default(0)
+  product             Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId])
+  @@map("product_images")
+}
+
+// --- Order Models ---
+model Order {
+  id              String   @id @default(cuid())
+  orderNumber     String   @unique
+  userId          String?
+  email           String
+  status          OrderStatus @default(PENDING)
+  subtotal        Decimal  @db.Decimal(10, 2)
+  shippingCost    Decimal  @db.Decimal(10, 2) @default(0)
+  tax             Decimal  @db.Decimal(10, 2) @default(0)
+  total           Decimal  @db.Decimal(10, 2)
+  currency        String   @default("usd")
+  stripeSessionId String?  @unique
+  stripePaymentIntentId String?
+  couponCode      String?
+  discountAmount  Decimal? @db.Decimal(10, 2)
+
+  // Shipping info
+  shippingName    String
+  shippingAddress String   @db.Text
+  shippingCity    String
+  shippingState   String?
+  shippingZip     String?
+  shippingCountry String   @default("US")
+  shippingPhone   String?
+
+  // Metadata
+  notes           String?  @db.Text
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  user    User?       @relation(fields: [userId], references: [id])
+  items   OrderItem[]
+  reviews Review[]
+
+  @@index([orderNumber])
+  @@index([userId])
+  @@index([stripeSessionId])
+  @@map("orders")
+}
+
+enum OrderStatus {
+  PENDING
+  PROCESSING
+  SHIPPED
+  DELIVERED
+  CANCELLED
+  REFUNDED
+}
+
+model OrderItem {
+  id        String  @id @default(cuid())
+  orderId   String
+  productId String
+  quantity  Int     @default(1)
+  price     Decimal @db.Decimal(10, 2) // Price at time of purchase
+  color     String?
+  order     Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product   Product @relation(fields: [productId], references: [id])
+
+  @@map("order_items")
+}
+
+// --- Customer Reviews ---
+model Review {
+  id              String   @id @default(cuid())
+  productId       String
+  orderId         String?
+  userId          String?
+  authorName      String   @default("Anonymous")
+  email           String?
+  rating          Int      // 1-5
+  title           String?
+  content         String   @db.Text
+  photos          String[] // Cloudinary public IDs array
+  isVerifiedPurchase Boolean @default(false)
+  isApproved      Boolean  @default(false)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  order   Order?  @relation(fields: [orderId], references: [id])
+  user    User?   @relation(fields: [userId], references: [id])
+
+  @@index([productId])
+  @@index([isApproved])
+  @@map("reviews")
+}
+
+// --- Custom Order Requests ---
+model CustomOrder {
+  id               String   @id @default(cuid())
+  userId           String?
+  customerName     String
+  email            String
+  phone            String?
+  productType      String   // Type of accessory wanted
+  description      String   @db.Text  // Design details
+  referenceImages  String[] // Cloudinary public IDs
+  preferredMaterial String?
+  preferredColor   String?
+  budgetMin        Decimal? @db.Decimal(10, 2)
+  budgetMax        Decimal? @db.Decimal(10, 2)
+  deadline         DateTime?
+  status           CustomOrderStatus @default(PENDING)
+  adminNotes       String?  @db.Text
+  responseMessage  String?  @db.Text
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  user User? @relation(fields: [userId], references: [id])
+
+  @@map("custom_orders")
+}
+
+enum CustomOrderStatus {
+  PENDING
+  UNDER_REVIEW
+  ACCEPTED
+  IN_PROGRESS
+  COMPLETED
+  DECLINED
+}
+
+// --- Newsletter ---
+model NewsletterSubscriber {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  name          String?
+  isActive      Boolean   @default(true)
+  subscribedAt  DateTime  @default(now())
+  unsubscribedAt DateTime?
+
+  @@map("newsletter_subscribers")
+}
+
+// --- Instagram Feed ---
+model InstagramPost {
+  id           String   @id
+  caption      String?  @db.Text
+  mediaUrl     String
+  permalink    String
+  mediaType    String   @default("IMAGE")
+  thumbnailUrl String?
+  timestamp    DateTime
+  likeCount    Int?
+  commentCount Int?
+  isActive     Boolean  @default(true)
+
+  @@map("instagram_posts")
+}
+
+// --- Coupon/Discount ---
+model Coupon {
+  id            String       @id @default(cuid())
+  code          String       @unique
+  description   String?
+  discountType  DiscountType
+  discountValue Decimal      @db.Decimal(10, 2)
+  minPurchase   Decimal?     @db.Decimal(10, 2)
+  maxUses       Int?
+  usedCount     Int          @default(0)
+  isActive      Boolean      @default(true)
+  expiresAt     DateTime?
+  createdAt     DateTime     @default(now())
+
+  @@map("coupons")
+}
+
+enum DiscountType {
+  PERCENTAGE
+  FIXED_AMOUNT
+}
